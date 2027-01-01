@@ -1,12 +1,12 @@
 <?php
 /**
  * Created J/09/11/2023
- * Updated S/28/02/2026
+ * Updated L/02/11/2026
  *
  * Copyright 2004-2005 | Rodolphe Quiedeville <rodolphe~quiedeville~org>
  * Copyright 2004-2015 | Laurent Destailleur <eldy~users.sourceforge~net>
  * Copyright 2015-2018 | Raphaël Doursenaud <rdoursenaud~gpcsolutions~fr>
- * Copyright 2022-2026 | Fabrice Creuzot (luigifab) <code~luigifab~fr>
+ * Copyright 2022-2027 | Fabrice Creuzot (luigifab) <code~luigifab~fr>
  * Copyright 2022-2023 | Fabrice Creuzot <fabrice~cellublue~com>
  * https://github.com/luigifab/dolibarr-sentry
  *
@@ -21,11 +21,18 @@
  * GNU General Public License (GPL) for more details.
  */
 
-require_once(DOL_DOCUMENT_ROOT.'/core/class/commonhookactions.class.php');
-
-if (version_compare(DOL_VERSION, '19.0.0', '<') && !class_exists('CommonHookActions')) {
+if (version_compare(DOL_VERSION, '19.0.0', '>=')) {
+	require_once(DOL_DOCUMENT_ROOT.'/core/class/commonhookactions.class.php');
+}
+else if (!class_exists('CommonHookActions')) {
 	class CommonHookActions {
-		// compat
+		public $resprints; // compat
+	}
+}
+
+if (!function_exists('getNonce')) {
+	function getNonce() {
+		return ''; // compat
 	}
 }
 
@@ -48,18 +55,13 @@ class ActionsSentry extends CommonHookActions {
 				$html = '<script nonce="'.getNonce().'">alert("Sentry: '.addslashes($t->getMessage()).'");</script>'."\n";
 			}
 
-			if (version_compare(DOL_VERSION, '19.0.0', '>='))
-				$this->resprints = $html;
-			else if (empty($hookmanager->resPrint))
-				$hookmanager->resPrint = $html;
-			else
-				$hookmanager->resPrint .= $html;
+			$this->resprints = $html;
 		}
 
 		return 0;
 	}
 
-	protected function getUrl($conf, $file) {
-		return dol_buildpath('custom/sentry/'.$file, 1).'?v=10400';
+	protected function getUrl($file) {
+		return dol_buildpath('custom/sentry/'.$file, 1).'?v=11280';
 	}
 }

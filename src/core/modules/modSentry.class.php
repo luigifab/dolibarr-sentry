@@ -1,12 +1,12 @@
 <?php
 /**
  * Forked from https://github.com/GPCsolutions/sentry
- * Updated S/28/02/2026
+ * Updated L/02/11/2026
  *
  * Copyright 2004-2005 | Rodolphe Quiedeville <rodolphe~quiedeville~org>
  * Copyright 2004-2015 | Laurent Destailleur <eldy~users.sourceforge~net>
  * Copyright 2015-2018 | Raphaël Doursenaud <rdoursenaud~gpcsolutions~fr>
- * Copyright 2022-2026 | Fabrice Creuzot (luigifab) <code~luigifab~fr>
+ * Copyright 2022-2027 | Fabrice Creuzot (luigifab) <code~luigifab~fr>
  * Copyright 2022-2023 | Fabrice Creuzot <fabrice~cellublue~com>
  * https://github.com/luigifab/dolibarr-sentry
  *
@@ -36,14 +36,14 @@ class modSentry extends DolibarrModules {
 		$this->family                = 'base';
 		$this->name                  = 'Sentry';
 		$this->module_parts          = ['syslog' => 1, 'hooks' => ['main']];
-		$this->version               = '3.1.0';
+		$this->version               = '3.1.1';
 		$this->description           = 'Sentry connector (errors from Luracast/Api ignored, configuration in syslog).';
 		$this->const_name            = 'MAIN_MODULE_'.strtoupper($this->name); // not mb_strtoupper
 		$this->picto                 = 'sentry@sentry';
 		$this->config_page_url       = ['syslog.php'];
 		$this->depends               = ['modSyslog'];
 		$this->phpmin                = [7,2];
-		$this->need_dolibarr_version = [5,0];
+		$this->need_dolibarr_version = [15,0];
 		$this->url_last_version      = 'https://raw.githubusercontent.com/luigifab/dolibarr-sentry/master/version.txt';
 		$this->hidden                = false;
 
@@ -59,9 +59,7 @@ class modSentry extends DolibarrModules {
 		// @see https://github.com/Dolibarr/dolibarr/blob/develop/htdocs/core/modules/DolibarrModules.class.php
 		// disable Sentry handler in syslog configuration
 		$handlers = json_decode(dolibarr_get_const($this->db, 'SYSLOG_HANDLERS', 0), true);
-		$index = array_search('mod_syslog_sentry', $handlers, true);
-		if ($index !== false)
-			unset($handlers[$index]);
+		$handlers = array_values(array_diff(is_array($handlers) ? $handlers : [], ['mod_syslog_sentry']));
 		dolibarr_set_const($this->db, 'SYSLOG_HANDLERS', json_encode($handlers), 'chaine', 0, '', 0);
 
 		// disable module

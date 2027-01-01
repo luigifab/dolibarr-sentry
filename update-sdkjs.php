@@ -3,7 +3,7 @@
  * Created J/02/11/2023
  * Updated L/06/10/2025
  *
- * Copyright 2022-2026 | Fabrice Creuzot (luigifab) <code~luigifab~fr>
+ * Copyright 2022-2027 | Fabrice Creuzot (luigifab) <code~luigifab~fr>
  * Copyright 2022-2023 | Fabrice Creuzot <fabrice~cellublue~com>
  * https://github.com/luigifab/dolibarr-sentry
  *
@@ -44,7 +44,7 @@ function sendRequest(string $url) {
 	curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 8);
 	curl_setopt($ch, CURLOPT_TIMEOUT, 20);
 	curl_setopt($ch, CURLOPT_ENCODING, ''); // @see https://stackoverflow.com/q/17744112/2980105
-	curl_setopt($ch, CURLOPT_USERAGENT, 'Mozilla/5.0 (X11; Linux x86_64; rv:136.0) Gecko/20100101 Firefox/136.0');
+	curl_setopt($ch, CURLOPT_USERAGENT, 'Mozilla/5.0 (X11; Linux x86_64; rv:136.0) Gecko/20100101 Firefox/161.0');
 
 	$result = curl_exec($ch);
 	$result = (($result === false) || (curl_errno($ch) !== 0)) ? trim('CURL_ERROR '.curl_errno($ch).' '.curl_error($ch)) : $result;

@@ -1,12 +1,12 @@
 <?php
 /**
  * Forked from https://github.com/GPCsolutions/sentry
- * Updated S/28/02/2026
+ * Updated J/12/11/2026
  *
  * Copyright 2004-2005 | Rodolphe Quiedeville <rodolphe~quiedeville~org>
  * Copyright 2004-2015 | Laurent Destailleur <eldy~users.sourceforge~net>
  * Copyright 2015-2018 | Raphaël Doursenaud <rdoursenaud~gpcsolutions~fr>
- * Copyright 2022-2026 | Fabrice Creuzot (luigifab) <code~luigifab~fr>
+ * Copyright 2022-2027 | Fabrice Creuzot (luigifab) <code~luigifab~fr>
  * Copyright 2022-2023 | Fabrice Creuzot <fabrice~cellublue~com>
  * https://github.com/luigifab/dolibarr-sentry
  *
@@ -25,9 +25,11 @@ require_once(DOL_DOCUMENT_ROOT.'/core/modules/syslog/logHandler.php');
 
 class mod_syslog_sentry_core extends LogHandler {
 
+	// $_SERVER SENTRY_DSN & SENTRY_ENVIRONMENT & SENTRY_PEM
 	public $code = 'sentry';
-	protected $_isEnabled;
-	protected $_defaultLogger = 'dol';
+	protected $_isEnabled;                // Sentry module enabled
+	protected static $_isHandled = false; // Sentry module ready
+	protected $_defaultLogger    = 'dol';
 	protected $_oldExceptionHandler;
 	protected $_oldErrorHandler;
 	protected $_reports = (PHP_SAPI != 'cli') ? [] : false;
@@ -41,7 +43,7 @@ class mod_syslog_sentry_core extends LogHandler {
 	}
 
 	public function getVersion() {
-		return '3.1.0';
+		return '3.1.1';
 	}
 
 	public function isActive() {
@@ -54,37 +56,37 @@ class mod_syslog_sentry_core extends LogHandler {
 				'constant' => 'SYSLOG_SENTRY_LOGGER',
 				'name'     => 'Logger name',
 				'default'  => 'dolibarr',
-				'attr'     => 'size="40"><br><span style="color:#767676;"><b>required</b>, example: <b>dolibarr</b></span></td><td class="left"></td></tr><tr class="oddeven"><td></td><td class="nowrap"',
+				'attr'     => 'style="background-color:#EFF7FF;"><br><span style="color:#767676;"><b>required</b>, example: <b>dolibarr</b></span></td><td class="left"></td></tr><tr class="oddeven"><td></td><td class="nowrap"',
 			], [
 				'constant' => 'SYSLOG_SENTRY_ENVIRONMENT',
 				'name'     => 'Environment',
 				'default'  => 'no',
-				'attr'     => 'size="40"><br><span style="color:#767676;"><b>required</b>, example: <b>production</b>, or to disable: <b>no</b> or <b>disabled</b></span></td><td class="left"></td></tr><tr class="oddeven"><td></td><td class="nowrap"',
+				'attr'     => 'style="background-color:#EFF7FF;"><br><span style="color:#767676;"><b>required</b>, example: <b>production</b>, or to disable: <b>no</b> or <b>disabled</b></span></td><td class="left"></td></tr><tr class="oddeven"><td></td><td class="nowrap"',
 			], [
 				'constant' => 'SYSLOG_SENTRY_DSN',
 				'name'     => '<strong>DSN for PHP</strong>',
 				'default'  => '',
-				'attr'     => 'size="85"><br><span style="color:#767676;"><b>required</b>, example: <b>http://public:secret@sentry.example.com:9000/pid</b></span></td><td class="left"></td></tr><tr class="oddeven"><td></td><td class="nowrap"',
+				'attr'     => 'style="width:100%; background-color:#EFF7FF;"><br><span style="color:#767676;"><b>required</b>, example: <b>http://public:secret@sentry.example.com:9000/pid</b></span></td><td class="left"></td></tr><tr class="oddeven"><td></td><td class="nowrap"',
 			], [
 				'constant' => 'SYSLOG_SENTRY_ALL_ERRORS',
 				'name'     => 'Report all errors',
 				'default'  => 'no',
-				'attr'     => 'size="40"><br><span style="color:#767676;"><b>required</b>, <code>error_reporting(E_ALL)</code>, example: <b>yes</b> or <b>no</b></span></td><td class="left"></td></tr><tr class="oddeven"><td></td><td class="nowrap"',
+				'attr'     => 'style="background-color:#EFF7FF;"><br><span style="color:#767676;"><b>required</b>, <code>error_reporting(E_ALL)</code>, <b>yes</b> or <b>no</b></span></td><td class="left"></td></tr><tr class="oddeven"><td></td><td class="nowrap"',
 			], [
 				'constant' => 'SYSLOG_SENTRY_DSN_JS',
 				'name'     => '<strong>DSN for JS</strong>',
 				'default'  => 'no',
-				'attr'     => 'size="85"><br><span style="color:#767676;"><b>required</b>, example: <b>http://public:secret@sentry.example.com:9000/pid</b>, or to disable: <b>no</b> or <b>disabled</b></span></td><td class="left"></td></tr><tr class="oddeven"><td></td><td class="nowrap"',
+				'attr'     => 'style="width:100%; background-color:#EFF7FF;"><br><span style="color:#767676;"><b>required</b>, example: <b>http://public:secret@sentry.example.com:9000/pid</b>, or to disable: <b>no</b> or <b>disabled</b></span></td><td class="left"></td></tr><tr class="oddeven"><td></td><td class="nowrap"',
 			], [
 				'constant' => 'SYSLOG_SENTRY_DSN_JS_TUNNEL',
 				'name'     => 'Tunnel for JS',
 				'default'  => 'no',
-				'attr'     => 'size="85"><br><span style="color:#767676;"><b>required</b>, (<a href="https://docs.sentry.io/platforms/javascript/troubleshooting/">docs</a>), example: <b>/sentry</b>, or to disable: <b>no</b> or <b>disabled</b></span></td><td class="left"></td></tr><tr class="oddeven"><td></td><td class="nowrap"',
+				'attr'     => 'style="width:100%; background-color:#EFF7FF;"><br><span style="color:#767676;"><b>required</b>, (<a href="https://docs.sentry.io/platforms/javascript/troubleshooting/">docs</a>), example: <b>/sentry</b>, or to disable: <b>no</b> or <b>disabled</b></span></td><td class="left"></td></tr><tr class="oddeven"><td></td><td class="nowrap"',
 			], [
 				'constant' => 'SYSLOG_SENTRY_DSN_JS_OPTIONS',
 				'name'     => 'Options for JS',
 				'default'  => 'no',
-				'attr'     => 'size="85"><br><span style="color:#767676;"><b>required</b>, <a href="https://docs.sentry.io/platforms/javascript/configuration/options/">doc</a>, must be JS compliant, example: <code style="display:block; margin:5px 0; line-height:1.2;">allowUrls: /example\.org/,<br>ignoreErrors: [\'ResizeObserver loop limit exceeded\', \'Failed to fetch\'],</code> or to disable: <b>no</b> or <b>disabled</b></span> <button type="button" onclick="try { aFunctionThatMightFail(); } catch (err) { alert(\'Test sent to Sentry, eventId: \' + Sentry.captureException(err)); }" style="position:absolute; right:50px;">Test JS</button></td><td class="left"></td></tr><tr class="oddeven"><td></td><td class="nowrap"',
+				'attr'     => 'style="width:100%; background-color:#EFF7FF;"><br><span style="color:#767676;"><b>required</b>, (<a href="https://docs.sentry.io/platforms/javascript/configuration/options/">docs</a>), must be JS compliant, example: <code style="display:block; margin:5px 0; line-height:1.2;">allowUrls: /example\.org/,<br>ignoreErrors: [\'ResizeObserver loop limit exceeded\', \'Failed to fetch\'],</code> or to disable: <b>no</b> or <b>disabled</b></span> <button type="button" onclick="try { aFunctionThatMightFail(); } catch (err) { alert(\'Test sent to Sentry, eventId: \' + Sentry.captureException(err)); }" style="position:absolute; right:50px;">Test JS</button></td><td class="left"></td></tr><tr class="oddeven"><td></td><td class="nowrap"',
 			],
 		];
 	}
@@ -93,7 +95,7 @@ class mod_syslog_sentry_core extends LogHandler {
 
 		$error = false;
 
-		if (!empty($_POST['SYSLOG_SENTRY_DSN'])) {
+		if (!empty($_POST['SYSLOG_SENTRY_DSN']) && !in_array($_POST['SYSLOG_SENTRY_DSN'], ['no', 'NO', 'disabled', 'DISABLED'])) {
 
 			if (($result = $this->initSentry(true)) !== true) {
 				$error = 'Can not connect to Sentry! '.$result;
@@ -102,26 +104,17 @@ class mod_syslog_sentry_core extends LogHandler {
 				$result = $this->captureException(new Exception('Sentry test from Dolibarr'), null, ['source' => 'sentry:checkConfiguration']);
 				setEventMessages('Test sent to Sentry, eventId: '.print_r($result, true), null, 'mesgs');
 			}
-
-			if (!empty($error)) {
-				global $db;
-				// disable Sentry handler in syslog configuration
-				$handlers = json_decode(dolibarr_get_const($db, 'SYSLOG_HANDLERS', 0), true);
-				$index = array_search('mod_syslog_sentry', $handlers, true);
-				if ($index !== false)
-					unset($handlers[$index]);
-				dolibarr_set_const($db, 'SYSLOG_HANDLERS', json_encode($handlers), 'chaine', 0, '', 0);
-
-				if (version_compare(DOL_VERSION, '20.0.0', '>='))
-					$this->errors[] = $error;
-			}
 		}
 
+		// disable module on error (by Dolibarr)
 		// 19- array[] when ok OR string with error message
 		if (version_compare(DOL_VERSION, '20.0.0', '<'))
 			return empty($error) ? [] : $error;
 
 		// 20+ true OR false, error message in $this->errors[]
+		if (!empty($error))
+			$this->errors[] = $error;
+
 		return empty($error);
 	}
 
@@ -151,10 +144,9 @@ class mod_syslog_sentry_core extends LogHandler {
 	// htdocs/admin/syslog.php
 	public function initHandler() {
 
-		global $conf;
-		$cnf = (string) $conf->global->SYSLOG_HANDLERS;
-		$dsn = (string) $conf->global->SYSLOG_SENTRY_DSN;
-		$env = (string) $conf->global->SYSLOG_SENTRY_ENVIRONMENT;
+		$cnf = getDolGlobalString('SYSLOG_HANDLERS');
+		$dsn = getDolGlobalString('SYSLOG_SENTRY_DSN');
+		$env = getDolGlobalString('SYSLOG_SENTRY_ENVIRONMENT');
 
 		if (!empty($_COOKIE['__blackfire']) && empty($_GET['blackfire']))
 			$isActive = false;
@@ -169,12 +161,15 @@ class mod_syslog_sentry_core extends LogHandler {
 				$_SERVER['SENTRY_ENVIRONMENT'] = $env;
 
 			// error_reporting
-			$allErrors = $conf->global->SYSLOG_SENTRY_ALL_ERRORS;
+			$allErrors = getDolGlobalString('SYSLOG_SENTRY_ALL_ERRORS');
 			if (!empty($allErrors) && ($allErrors == 'yes'))
 				error_reporting(E_ALL);
 
-			$this->_oldExceptionHandler = set_exception_handler([$this, 'handleException']);
-			$this->_oldErrorHandler = set_error_handler([$this, 'handleError'], error_reporting());
+			if (!self::$_isHandled) {
+				self::$_isHandled = true;
+				$this->_oldExceptionHandler = set_exception_handler([$this, 'handleException']);
+				$this->_oldErrorHandler = set_error_handler([$this, 'handleError'], error_reporting());
+			}
 		}
 
 		return $isActive;
@@ -208,7 +203,7 @@ class mod_syslog_sentry_core extends LogHandler {
 
 		// display error
 		if (ini_get('display_errors') == '1')
-			throw $e; // display exception formatted by PHP
+			return false; // PHP displays the error and continues
 
 		// sentry after
 		$this->captureException($e, null, ['source' => 'sentry:handleError']);
@@ -218,8 +213,10 @@ class mod_syslog_sentry_core extends LogHandler {
 	public function __destruct() {
 
 		if (!empty($this->_reports)) {
-			while (is_array($report = array_shift($this->_reports)))
-				$this->{$report['type']}($report['url'], $report['data'], $report['headers']);
+			while (is_array($report = array_shift($this->_reports))) {
+				if (!$this->{$report['type']}($report['url'], $report['data'], $report['headers']))
+					break; // stop on first failure
+			}
 		}
 	}
 
@@ -230,10 +227,9 @@ class mod_syslog_sentry_core extends LogHandler {
 		if (is_bool($this->_isEnabled))
 			return $this->_isEnabled;
 
-		global $conf;
-		$cnf = (string) $conf->global->SYSLOG_HANDLERS;
-		$dsn = (string) $conf->global->SYSLOG_SENTRY_DSN;
-		$log = (string) $conf->global->SYSLOG_SENTRY_LOGGER;
+		$cnf = getDolGlobalString('SYSLOG_HANDLERS');
+		$dsn = getDolGlobalString('SYSLOG_SENTRY_DSN');
+		$log = getDolGlobalString('SYSLOG_SENTRY_LOGGER');
 
 		// auto_log_stacks, name, tags
 		$options = [];
@@ -347,7 +343,7 @@ class mod_syslog_sentry_core extends LogHandler {
 		];
 
 		if (PHP_VERSION_ID < 80400)
-			$levels['E_STRICT']  = ['info', 'Strict Notice'];
+			$levels[E_STRICT] = ['info', 'Strict Notice'];
 
 		$type = empty($exception->getCode()) ? get_class($exception) : (string) $exception->getCode();
 		$hasSeverity = method_exists($exception, 'getSeverity');
@@ -363,9 +359,6 @@ class mod_syslog_sentry_core extends LogHandler {
 				'module'  => $exception->getFile().':'.$exception->getLine(),
 			],
 		];
-
-		if (!empty($_SERVER['SENTRY_ENVIRONMENT']))
-			$data['environment'] = $_SERVER['SENTRY_ENVIRONMENT'];
 
 		// Exception::getTrace doesn't store the point at where the exception
 		// was thrown, so we have to stuff it in ourselves. Ugh.
@@ -385,6 +378,9 @@ class mod_syslog_sentry_core extends LogHandler {
 		$scheme = $url['scheme'] ?? '';
 		if (empty($scheme))
 			throw new InvalidArgumentException('Unsupported Sentry DSN (scheme not found): '.$dsn);
+
+		if (($scheme == 'udp') && empty($url['port']))
+			throw new InvalidArgumentException('Unsupported Sentry DSN (port not found): '.$dsn);
 
 		if (!in_array($scheme, ['http', 'https', 'udp']))
 			throw new InvalidArgumentException('Unsupported Sentry DSN scheme: '.$scheme);
@@ -429,7 +425,7 @@ class mod_syslog_sentry_core extends LogHandler {
 		return $this;
 	}
 
- 	private function capture($data, $stack, $tags = []) {
+	private function capture($data, $stack, $tags = []) {
 
 		//echo '<pre>'; debug_print_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS); exit;
 		if ($this->initSentry() !== true)
@@ -441,6 +437,8 @@ class mod_syslog_sentry_core extends LogHandler {
 			$data['timestamp'] = gmdate('Y-m-d\TH:i:s\Z');
 		if (!isset($data['level']) || !in_array($data['level'], ['debug', 'info', 'warning', 'error', 'fatal']))
 			$data['level'] = 'error';
+		if (!empty($_SERVER['SENTRY_ENVIRONMENT']))
+			$data['environment'] = $_SERVER['SENTRY_ENVIRONMENT'];
 
 		// the function getallheaders() is only available when running in a web-request
 		$headers = function_exists('getallheaders') ? array_filter(getallheaders(), '\strlen') : [];
@@ -460,7 +458,7 @@ class mod_syslog_sentry_core extends LogHandler {
 			'sentry.interfaces.Http' => [
 				'method'       => $_SERVER['REQUEST_METHOD'] ?? 'CLI',
 				'url'          => $this->getCurrentUrl(),
-				'query_string' => $_SERVER['QUERY_STRNG'] ?? '',
+				'query_string' => $_SERVER['QUERY_STRING'] ?? '',
 				'data'         => $_POST,
 				'cookies'      => $_COOKIE,
 				'headers'      => $headers,
@@ -554,7 +552,11 @@ class mod_syslog_sentry_core extends LogHandler {
 		curl_setopt($curl, CURLOPT_POSTFIELDS, $data);
 		curl_setopt($curl, CURLOPT_VERBOSE, false);
 		curl_setopt($curl, CURLOPT_RETURNTRANSFER, true);
-		curl_setopt($curl, CURLOPT_SSL_VERIFYPEER, false); // yes
+		curl_setopt($curl, CURLOPT_SSL_VERIFYPEER, true);
+		if (!empty($_SERVER['SENTRY_PEM']))
+			curl_setopt($curl, CURLOPT_CAINFO, $_SERVER['SENTRY_PEM']);
+		curl_setopt($curl, CURLOPT_CONNECTTIMEOUT, 20);
+		curl_setopt($curl, CURLOPT_TIMEOUT, 40);
 		curl_exec($curl);
 		$code = curl_getinfo($curl, CURLINFO_HTTP_CODE);
 		if (PHP_VERSION_ID < 80000)
@@ -760,7 +762,7 @@ class mod_syslog_sentry_core extends LogHandler {
 		if (preg_match('/^\d{16}$/', (string) $value))
 			return '********';
 
-		if (preg_match('/(authorization|password|passwd|secret)/i', (string) $key))
+		if (preg_match('/(authorization|pass|_pw|api_?key|secret|sentry_dsn|token|sessid|^cookie$)/i', (string) $key))
 			return '********';
 
 		return $value;
